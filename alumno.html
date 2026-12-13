@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <title>Alumno · Quiz en vivo</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="questions.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="index.html">← Inicio</a>
+    <span class="pill" id="roomPill">Quiz</span>
+  </div>
+
+  <!-- LOGIN -->
+  <div id="login">
+    <h1>Registro del alumno</h1>
+    <p class="sub">Ingresa el código que te dio el profesor</p>
+    <div class="card">
+      <label>Código de sala</label>
+      <input id="code" placeholder="Ej. ABC123" maxlength="8" style="text-transform:uppercase;letter-spacing:0.15em;text-align:center;font-size:1.3rem"/>
+      <label>Nombre completo</label>
+      <input id="name" placeholder="Tu nombre" maxlength="40"/>
+      <div class="grid2">
+        <div>
+          <label>Curso / grupo</label>
+          <input id="group" placeholder="Ej. 3°A" maxlength="20"/>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button class="btn cyan" id="joinBtn">Unirme y jugar</button>
+        </div>
+      </div>
+      <p id="loginErr" style="color:#fda4af;font-weight:700;font-size:0.85rem;min-height:1.2rem"></p>
+    </div>
+  </div>
+
+  <!-- PLAY -->
+  <div id="play" class="hidden">
+    <div class="stat-row">
+      <div class="stat pts"><div class="n" id="score">0</div><div class="l">Puntos</div></div>
+      <div class="stat ok"><div class="n" id="correct">0</div><div class="l">Aciertos</div></div>
+      <div class="stat bad"><div class="n" id="wrong">0</div><div class="l">Errores</div></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="pill" id="qNum">1 / 50</span>
+        <span class="pill" id="tema">Tema</span>
+      </div>
+      <div class="timer-num" id="timerNum">30</div>
+      <div class="timer-wrap"><div class="timer-bar" id="timerBar"></div></div>
+      <p id="qText" style="font-weight:800;font-size:1.05rem;line-height:1.4;margin:0.4rem 0 0.7rem"></p>
+      <div id="opts"></div>
+      <p id="fb" style="text-align:center;font-weight:700;min-height:1.3rem;margin-top:0.5rem"></p>
+    </div>
+  </div>
+
+  <!-- DONE -->
+  <div id="done" class="hidden">
+    <div class="card" style="text-align:center">
+      <div style="font-size:2.8rem">🏁</div>
+      <h1>¡Terminaste!</h1>
+      <div class="stat-row">
+        <div class="stat pts"><div class="n" id="fScore">0</div><div class="l">Puntos</div></div>
+        <div class="stat ok"><div class="n" id="fCorrect">0</div><div class="l">Aciertos</div></div>
+        <div class="stat bad"><div class="n" id="fWrong">0</div><div class="l">Errores</div></div>
+      </div>
+      <p style="color:#94a3b8">Tu resultado ya está en el panel del profesor.</p>
+      <a class="btn sec" href="index.html" style="display:block;text-decoration:none;margin-top:0.7rem">Salir</a>
+    </div>
+  </div>
+  <p class="author">Prof. Fabián Soberanes Martín · CONAMAT</p>
+</div>
+
+<script>
+const CFG = window.QUIZ_CONFIG;
+const ALL = window.QUIZ_QUESTIONS.slice(0, CFG.TOTAL_QUESTIONS);
+const SECS = CFG.SECONDS_PER_QUESTION;
+
+let sb = null;
+let player = { id: null, room: '', name: '', group: '', score: 0, correct: 0, incorrect: 0 };
+let order = [];
+let idx = 0;
+let locked = false;
+let timeLeft = SECS;
+let timerId = null;
+let qStart = 0;
+
+function initSB() {
+  try {
+    if (!window.supabase) return null;
+    return window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  } catch (e) { return null; }
+}
+
+function shuffle(a) {
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+
+document.getElementById('joinBtn').onclick = async function () {
+  const err = document.getElementById('loginErr');
+  err.textContent = '';
+  const code = document.getElementById('code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const name = document.getElementById('name').value.trim();
+  const group = document.getElementById('group').value.trim();
+  if (code.length < 4) { err.textContent = 'Código inválido'; return; }
+  if (name.length < 2) { err.textContent = 'Escribe tu nombre'; return; }
+
+  sb = initSB();
+  if (!sb) { err.textContent = 'No se pudo conectar. Revisa internet.'; return; }
+
+  this.disabled = true;
+  this.textContent = 'Conectando…';
+
+  try {
+    const { data: room, error: re } = await sb.from('quiz_rooms').select('code,active').eq('code', code).maybeSingle();
+    if (re) throw re;
+    if (!room || !room.active) {
+      err.textContent = 'Sala no encontrada o cerrada. Pide el código al profesor.';
+      this.disabled = false; this.textContent = 'Unirme y jugar';
+      return;
+    }
+
+    const { data: pl, error: pe } = await sb.from('quiz_players').insert([{
+      room_code: code,
+      name: name,
+      group_name: group,
+      score: 0, correct: 0, incorrect: 0, answered: 0, finished: false
+    }]).select('id').single();
+    if (pe) throw pe;
+
+    player = { id: pl.id, room: code, name, group, score: 0, correct: 0, incorrect: 0 };
+    document.getElementById('roomPill').textContent = code;
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('play').classList.remove('hidden');
+
+    // fixed order random per player but all 50
+    order = shuffle(ALL.map((_, i) => i));
+    idx = 0;
+    showQ();
+  } catch (e) {
+    console.error(e);
+    err.textContent = 'Error: ' + (e.message || 'no se pudo registrar. ¿Ejecutaste SETUP.sql?');
+    this.disabled = false; this.textContent = 'Unirme y jugar';
+  }
+};
+
+function showQ() {
+  if (idx >= order.length) return finish();
+  locked = false;
+  clearInterval(timerId);
+  timeLeft = SECS;
+  qStart = Date.now();
+  const qi = order[idx];
+  const q = ALL[qi];
+  document.getElementById('qNum').textContent = (idx + 1) + ' / ' + order.length;
+  document.getElementById('tema').textContent = q.tema || 'Pregunta';
+  document.getElementById('qText').textContent = q.q;
+  document.getElementById('fb').textContent = '';
+  document.getElementById('timerNum').textContent = timeLeft;
+  const bar = document.getElementById('timerBar');
+  bar.style.width = '100%';
+  bar.className = 'timer-bar';
+
+  const box = document.getElementById('opts');
+  box.innerHTML = '';
+  q.opts.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.textContent = String.fromCharCode(65 + i) + ')  ' + o;
+    b.onclick = () => answer(i, qi, q);
+    box.appendChild(b);
+  });
+
+  timerId = setInterval(() => {
+    timeLeft -= 0.1;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      clearInterval(timerId);
+      if (!locked) answer(-1, qi, q); // timeout = wrong
+      return;
+    }
+    document.getElementById('timerNum').textContent = Math.ceil(timeLeft);
+    const pct = (timeLeft / SECS) * 100;
+    bar.style.width = pct + '%';
+    bar.className = 'timer-bar' + (pct < 25 ? ' danger' : pct < 50 ? ' warn' : '');
+  }, 100);
+}
+
+async function answer(choice, qi, q) {
+  if (locked) return;
+  locked = true;
+  clearInterval(timerId);
+  const elapsed = Date.now() - qStart;
+  const isOk = choice === q.ok;
+  const pts = isOk ? Math.max(100, Math.round(1000 * (timeLeft / SECS))) : 0;
+
+  document.querySelectorAll('#opts .opt').forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.ok) b.classList.add('ok');
+    if (choice === i && !isOk) b.classList.add('bad');
+  });
+
+  if (isOk) {
+    player.score += pts;
+    player.correct += 1;
+    document.getElementById('fb').textContent = '✓ +' + pts + ' puntos';
+    document.getElementById('fb').style.color = '#6ee7b7';
+  } else {
+    player.incorrect += 1;
+    document.getElementById('fb').textContent = choice < 0 ? '⏱ Tiempo agotado' : '✗ Incorrecto';
+    document.getElementById('fb').style.color = '#fda4af';
+  }
+  document.getElementById('score').textContent = player.score;
+  document.getElementById('correct').textContent = player.correct;
+  document.getElementById('wrong').textContent = player.incorrect;
+
+  // save to supabase
+  if (sb && player.id) {
+    try {
+      await sb.from('quiz_answers').upsert({
+        room_code: player.room,
+        player_id: player.id,
+        question_index: qi,
+        is_correct: isOk,
+        time_ms: elapsed
+      }, { onConflict: 'player_id,question_index' });
+      await sb.from('quiz_players').update({
+        score: player.score,
+        correct: player.correct,
+        incorrect: player.incorrect,
+        answered: idx + 1,
+        finished: idx + 1 >= order.length
+      }).eq('id', player.id);
+    } catch (e) { console.warn(e); }
+  }
+
+  setTimeout(() => {
+    idx++;
+    showQ();
+  }, isOk ? 700 : 1000);
+}
+
+async function finish() {
+  document.getElementById('play').classList.add('hidden');
+  document.getElementById('done').classList.remove('hidden');
+  document.getElementById('fScore').textContent = player.score;
+  document.getElementById('fCorrect').textContent = player.correct;
+  document.getElementById('fWrong').textContent = player.incorrect;
+  if (sb && player.id) {
+    try {
+      await sb.from('quiz_players').update({ finished: true, answered: order.length }).eq('id', player.id);
+    } catch (e) {}
+  }
+}
+</script>
+</body>
+</html>
