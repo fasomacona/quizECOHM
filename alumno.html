@@ -3,55 +3,69 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
-  <title>Alumno · Quiz en vivo</title>
+  <title>Concurso · Alumno</title>
   <link rel="stylesheet" href="styles.css"/>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="questions.js"></script>
+  <style>
+    .wait-box { text-align: center; padding: 1.5rem 0.5rem; }
+    .wait-box .big { font-size: 3rem; animation: pulse 1.5s ease infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+    .lock-msg {
+      text-align: center; background: rgba(251,191,36,0.15); border: 1px solid rgba(251,191,36,0.4);
+      border-radius: 12px; padding: 0.75rem; font-weight: 700; color: #fde68a; margin-top: 0.6rem;
+    }
+  </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
     <a href="index.html">← Inicio</a>
-    <span class="pill" id="roomPill">Quiz</span>
+    <span class="pill" id="roomPill">Concurso</span>
   </div>
 
-  <!-- LOGIN -->
   <div id="login">
-    <h1>Registro del alumno</h1>
-    <p class="sub">Ingresa el código que te dio el profesor</p>
+    <h1>Unirse al concurso</h1>
+    <p class="sub">Todos contestan la misma pregunta cuando el profesor la lance</p>
     <div class="card">
       <label>Código de sala</label>
-      <input id="code" placeholder="Ej. ABC123" maxlength="8" style="text-transform:uppercase;letter-spacing:0.15em;text-align:center;font-size:1.3rem"/>
+      <input id="code" placeholder="ABC123" maxlength="8" style="text-transform:uppercase;letter-spacing:0.15em;text-align:center;font-size:1.3rem"/>
       <label>Nombre completo</label>
       <input id="name" placeholder="Tu nombre" maxlength="40"/>
-      <div class="grid2">
-        <div>
-          <label>Curso / grupo</label>
-          <input id="group" placeholder="Ej. 3°A" maxlength="20"/>
-        </div>
-        <div>
-          <label>&nbsp;</label>
-          <button class="btn cyan" id="joinBtn">Unirme y jugar</button>
-        </div>
-      </div>
+      <label>Curso / grupo</label>
+      <input id="group" placeholder="Ej. 3°A" maxlength="20"/>
+      <button class="btn cyan" id="joinBtn">Entrar a la sala</button>
       <p id="loginErr" style="color:#fda4af;font-weight:700;font-size:0.85rem;min-height:1.2rem"></p>
     </div>
   </div>
 
-  <!-- PLAY -->
-  <div id="play" class="hidden">
+  <div id="lobby" class="hidden">
     <div class="stat-row">
       <div class="stat pts"><div class="n" id="score">0</div><div class="l">Puntos</div></div>
       <div class="stat ok"><div class="n" id="correct">0</div><div class="l">Aciertos</div></div>
       <div class="stat bad"><div class="n" id="wrong">0</div><div class="l">Errores</div></div>
     </div>
+    <div class="card wait-box">
+      <div class="big">⏳</div>
+      <h2 style="margin:0.4rem 0;color:#e9d5ff" id="lobbyTitle">Esperando al profesor…</h2>
+      <p style="color:#94a3b8" id="lobbySub">Cuando lance la pregunta aparecerá aquí automáticamente</p>
+      <p class="pill" id="lobbyQ">Sala lista</p>
+    </div>
+  </div>
+
+  <div id="play" class="hidden">
+    <div class="stat-row">
+      <div class="stat pts"><div class="n" id="score2">0</div><div class="l">Puntos</div></div>
+      <div class="stat ok"><div class="n" id="correct2">0</div><div class="l">Aciertos</div></div>
+      <div class="stat bad"><div class="n" id="wrong2">0</div><div class="l">Errores</div></div>
+    </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <span class="pill" id="qNum">1 / 50</span>
+        <span class="pill" id="qNum">Pregunta 1</span>
         <span class="pill" id="tema">Tema</span>
       </div>
-      <div class="timer-num" id="timerNum">30</div>
+      <div class="timer-num" id="timerNum">25</div>
       <div class="timer-wrap"><div class="timer-bar" id="timerBar"></div></div>
       <p id="qText" style="font-weight:800;font-size:1.05rem;line-height:1.4;margin:0.4rem 0 0.7rem"></p>
       <div id="opts"></div>
@@ -59,18 +73,29 @@
     </div>
   </div>
 
-  <!-- DONE -->
+  <div id="reveal" class="hidden">
+    <div class="card wait-box">
+      <div class="big" id="revealIcon">✓</div>
+      <h2 id="revealTitle" style="margin:0.4rem 0">Respuesta registrada</h2>
+      <p style="color:#94a3b8" id="revealSub">Espera a que el profesor pase a la siguiente</p>
+      <div class="stat-row" style="margin-top:0.8rem">
+        <div class="stat pts"><div class="n" id="score3">0</div><div class="l">Puntos</div></div>
+        <div class="stat ok"><div class="n" id="correct3">0</div><div class="l">Aciertos</div></div>
+        <div class="stat bad"><div class="n" id="wrong3">0</div><div class="l">Errores</div></div>
+      </div>
+    </div>
+  </div>
+
   <div id="done" class="hidden">
     <div class="card" style="text-align:center">
       <div style="font-size:2.8rem">🏁</div>
-      <h1>¡Terminaste!</h1>
+      <h1>Concurso terminado</h1>
       <div class="stat-row">
         <div class="stat pts"><div class="n" id="fScore">0</div><div class="l">Puntos</div></div>
         <div class="stat ok"><div class="n" id="fCorrect">0</div><div class="l">Aciertos</div></div>
         <div class="stat bad"><div class="n" id="fWrong">0</div><div class="l">Errores</div></div>
       </div>
-      <p style="color:#94a3b8">Tu resultado ya está en el panel del profesor.</p>
-      <a class="btn sec" href="index.html" style="display:block;text-decoration:none;margin-top:0.7rem">Salir</a>
+      <p style="color:#94a3b8">Mira el ranking en la pantalla del profesor</p>
     </div>
   </div>
   <p class="author">Prof. Fabián Soberanes Martín · CONAMAT</p>
@@ -82,13 +107,13 @@ const ALL = window.QUIZ_QUESTIONS.slice(0, CFG.TOTAL_QUESTIONS);
 const SECS = CFG.SECONDS_PER_QUESTION;
 
 let sb = null;
-let player = { id: null, room: '', name: '', group: '', score: 0, correct: 0, incorrect: 0 };
-let order = [];
-let idx = 0;
+let player = { id: null, room: '', score: 0, correct: 0, incorrect: 0 };
+let pollId = null;
+let localQ = -1;          // last question we showed
+let answeredThisQ = false;
 let locked = false;
-let timeLeft = SECS;
 let timerId = null;
-let qStart = 0;
+let endsAt = null;
 
 function initSB() {
   try {
@@ -97,13 +122,25 @@ function initSB() {
   } catch (e) { return null; }
 }
 
-function shuffle(a) {
-  const b = a.slice();
-  for (let i = b.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [b[i], b[j]] = [b[j], b[i]];
-  }
-  return b;
+function show(id) {
+  ['login','lobby','play','reveal','done'].forEach(x => {
+    document.getElementById(x).classList.toggle('hidden', x !== id);
+  });
+}
+
+function syncScores() {
+  ['score','score2','score3'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = player.score;
+  });
+  ['correct','correct2','correct3'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = player.correct;
+  });
+  ['wrong','wrong2','wrong3'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = player.incorrect;
+  });
 }
 
 document.getElementById('joinBtn').onclick = async function () {
@@ -116,60 +153,117 @@ document.getElementById('joinBtn').onclick = async function () {
   if (name.length < 2) { err.textContent = 'Escribe tu nombre'; return; }
 
   sb = initSB();
-  if (!sb) { err.textContent = 'No se pudo conectar. Revisa internet.'; return; }
-
+  if (!sb) { err.textContent = 'Sin conexión'; return; }
   this.disabled = true;
-  this.textContent = 'Conectando…';
+  this.textContent = 'Entrando…';
 
   try {
-    const { data: room, error: re } = await sb.from('quiz_rooms').select('code,active').eq('code', code).maybeSingle();
+    const { data: room, error: re } = await sb.from('quiz_rooms').select('*').eq('code', code).maybeSingle();
     if (re) throw re;
     if (!room || !room.active) {
-      err.textContent = 'Sala no encontrada o cerrada. Pide el código al profesor.';
-      this.disabled = false; this.textContent = 'Unirme y jugar';
+      err.textContent = 'Sala no encontrada o cerrada';
+      this.disabled = false; this.textContent = 'Entrar a la sala';
       return;
     }
-
     const { data: pl, error: pe } = await sb.from('quiz_players').insert([{
-      room_code: code,
-      name: name,
-      group_name: group,
+      room_code: code, name, group_name: group,
       score: 0, correct: 0, incorrect: 0, answered: 0, finished: false
     }]).select('id').single();
     if (pe) throw pe;
 
-    player = { id: pl.id, room: code, name, group, score: 0, correct: 0, incorrect: 0 };
+    player = { id: pl.id, room: code, score: 0, correct: 0, incorrect: 0 };
     document.getElementById('roomPill').textContent = code;
-    document.getElementById('login').classList.add('hidden');
-    document.getElementById('play').classList.remove('hidden');
-
-    // fixed order random per player but all 50
-    order = shuffle(ALL.map((_, i) => i));
-    idx = 0;
-    showQ();
+    show('lobby');
+    pollId = setInterval(pollRoom, 1500);
+    pollRoom();
   } catch (e) {
     console.error(e);
-    err.textContent = 'Error: ' + (e.message || 'no se pudo registrar. ¿Ejecutaste SETUP.sql?');
-    this.disabled = false; this.textContent = 'Unirme y jugar';
+    err.textContent = (e.message || 'Error') + ' · ¿SETUP.sql actualizado?';
+    this.disabled = false; this.textContent = 'Entrar a la sala';
   }
 };
 
-function showQ() {
-  if (idx >= order.length) return finish();
-  locked = false;
-  clearInterval(timerId);
-  timeLeft = SECS;
-  qStart = Date.now();
-  const qi = order[idx];
-  const q = ALL[qi];
-  document.getElementById('qNum').textContent = (idx + 1) + ' / ' + order.length;
-  document.getElementById('tema').textContent = q.tema || 'Pregunta';
+async function pollRoom() {
+  if (!sb || !player.room) return;
+  try {
+    const { data: room } = await sb.from('quiz_rooms').select('*').eq('code', player.room).maybeSingle();
+    if (!room) return;
+
+    if (room.phase === 'finished') {
+      clearInterval(pollId);
+      clearInterval(timerId);
+      document.getElementById('fScore').textContent = player.score;
+      document.getElementById('fCorrect').textContent = player.correct;
+      document.getElementById('fWrong').textContent = player.incorrect;
+      show('done');
+      return;
+    }
+
+    if (room.phase === 'lobby' || room.current_q < 0) {
+      if (localQ !== -1 && room.phase === 'lobby') {
+        // between questions after reveal reset
+      }
+      document.getElementById('lobbyTitle').textContent = 'Esperando al profesor…';
+      document.getElementById('lobbySub').textContent = 'Cuando lance la pregunta aparecerá aquí';
+      document.getElementById('lobbyQ').textContent = room.current_q >= 0
+        ? 'Última: pregunta ' + (room.current_q + 1)
+        : 'Sala lista · ' + player.room;
+      if (!document.getElementById('play').classList.contains('hidden') ||
+          !document.getElementById('reveal').classList.contains('hidden')) {
+        // stay if mid flow - only go lobby if not answering
+      }
+      if (room.phase === 'lobby') {
+        clearInterval(timerId);
+        show('lobby');
+        localQ = room.current_q;
+        answeredThisQ = false;
+      }
+      return;
+    }
+
+    if (room.phase === 'question') {
+      const qIndex = room.current_q;
+      endsAt = room.question_ends_at ? new Date(room.question_ends_at).getTime() : Date.now() + SECS * 1000;
+
+      if (qIndex !== localQ) {
+        // new question started by teacher
+        localQ = qIndex;
+        answeredThisQ = false;
+        locked = false;
+        startQuestion(qIndex, endsAt);
+      } else if (!answeredThisQ) {
+        // update timer only
+        updateTimer(endsAt);
+      }
+      return;
+    }
+
+    if (room.phase === 'reveal') {
+      clearInterval(timerId);
+      if (!answeredThisQ && localQ === room.current_q) {
+        // didn't answer - count as wrong once
+        await submitAnswer(room.current_q, -1, ALL[room.current_q], true);
+      }
+      syncScores();
+      document.getElementById('revealIcon').textContent = '📊';
+      document.getElementById('revealTitle').textContent = 'Pregunta cerrada';
+      document.getElementById('revealSub').textContent = 'Espera la siguiente pregunta del profesor';
+      show('reveal');
+    }
+  } catch (e) {
+    console.warn(e);
+  }
+}
+
+function startQuestion(qIndex, endsAtMs) {
+  const q = ALL[qIndex];
+  if (!q) return;
+  show('play');
+  document.getElementById('qNum').textContent = 'Pregunta ' + (qIndex + 1) + ' / ' + ALL.length;
+  document.getElementById('tema').textContent = q.tema || '';
   document.getElementById('qText').textContent = q.q;
   document.getElementById('fb').textContent = '';
-  document.getElementById('timerNum').textContent = timeLeft;
-  const bar = document.getElementById('timerBar');
-  bar.style.width = '100%';
-  bar.className = 'timer-bar';
+  syncScores();
 
   const box = document.getElementById('opts');
   box.innerHTML = '';
@@ -177,32 +271,41 @@ function showQ() {
     const b = document.createElement('button');
     b.className = 'opt';
     b.textContent = String.fromCharCode(65 + i) + ')  ' + o;
-    b.onclick = () => answer(i, qi, q);
+    b.onclick = () => submitAnswer(qIndex, i, q, false);
     box.appendChild(b);
   });
 
+  clearInterval(timerId);
+  updateTimer(endsAtMs);
   timerId = setInterval(() => {
-    timeLeft -= 0.1;
-    if (timeLeft <= 0) {
-      timeLeft = 0;
+    const left = updateTimer(endsAtMs);
+    if (left <= 0 && !locked) {
       clearInterval(timerId);
-      if (!locked) answer(-1, qi, q); // timeout = wrong
-      return;
+      submitAnswer(qIndex, -1, q, true);
     }
-    document.getElementById('timerNum').textContent = Math.ceil(timeLeft);
-    const pct = (timeLeft / SECS) * 100;
-    bar.style.width = pct + '%';
-    bar.className = 'timer-bar' + (pct < 25 ? ' danger' : pct < 50 ? ' warn' : '');
   }, 100);
 }
 
-async function answer(choice, qi, q) {
-  if (locked) return;
+function updateTimer(endsAtMs) {
+  const left = Math.max(0, (endsAtMs - Date.now()) / 1000);
+  document.getElementById('timerNum').textContent = Math.ceil(left);
+  const pct = Math.max(0, Math.min(100, (left / SECS) * 100));
+  const bar = document.getElementById('timerBar');
+  bar.style.width = pct + '%';
+  bar.className = 'timer-bar' + (pct < 25 ? ' danger' : pct < 50 ? ' warn' : '');
+  return left;
+}
+
+async function submitAnswer(qIndex, choice, q, isTimeout) {
+  if (locked || answeredThisQ) return;
   locked = true;
+  answeredThisQ = true;
   clearInterval(timerId);
-  const elapsed = Date.now() - qStart;
+
   const isOk = choice === q.ok;
-  const pts = isOk ? Math.max(100, Math.round(1000 * (timeLeft / SECS))) : 0;
+  const left = Math.max(0, (endsAt - Date.now()) / 1000);
+  const pts = isOk ? Math.max(100, Math.round(1000 * (left / SECS))) : 0;
+  const elapsed = Math.round((SECS - left) * 1000);
 
   document.querySelectorAll('#opts .opt').forEach((b, i) => {
     b.disabled = true;
@@ -217,20 +320,17 @@ async function answer(choice, qi, q) {
     document.getElementById('fb').style.color = '#6ee7b7';
   } else {
     player.incorrect += 1;
-    document.getElementById('fb').textContent = choice < 0 ? '⏱ Tiempo agotado' : '✗ Incorrecto';
+    document.getElementById('fb').textContent = isTimeout || choice < 0 ? '⏱ Sin respuesta' : '✗ Incorrecto';
     document.getElementById('fb').style.color = '#fda4af';
   }
-  document.getElementById('score').textContent = player.score;
-  document.getElementById('correct').textContent = player.correct;
-  document.getElementById('wrong').textContent = player.incorrect;
+  syncScores();
 
-  // save to supabase
   if (sb && player.id) {
     try {
       await sb.from('quiz_answers').upsert({
         room_code: player.room,
         player_id: player.id,
-        question_index: qi,
+        question_index: qIndex,
         is_correct: isOk,
         time_ms: elapsed
       }, { onConflict: 'player_id,question_index' });
@@ -238,29 +338,18 @@ async function answer(choice, qi, q) {
         score: player.score,
         correct: player.correct,
         incorrect: player.incorrect,
-        answered: idx + 1,
-        finished: idx + 1 >= order.length
+        answered: player.correct + player.incorrect
       }).eq('id', player.id);
     } catch (e) { console.warn(e); }
   }
 
+  // brief feedback then wait screen
   setTimeout(() => {
-    idx++;
-    showQ();
-  }, isOk ? 700 : 1000);
-}
-
-async function finish() {
-  document.getElementById('play').classList.add('hidden');
-  document.getElementById('done').classList.remove('hidden');
-  document.getElementById('fScore').textContent = player.score;
-  document.getElementById('fCorrect').textContent = player.correct;
-  document.getElementById('fWrong').textContent = player.incorrect;
-  if (sb && player.id) {
-    try {
-      await sb.from('quiz_players').update({ finished: true, answered: order.length }).eq('id', player.id);
-    } catch (e) {}
-  }
+    document.getElementById('revealIcon').textContent = isOk ? '✅' : '❌';
+    document.getElementById('revealTitle').textContent = isOk ? '¡Correcto!' : 'Respuesta registrada';
+    document.getElementById('revealSub').textContent = 'Espera a que el profesor continúe';
+    show('reveal');
+  }, 900);
 }
 </script>
 </body>

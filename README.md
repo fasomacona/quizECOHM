@@ -1,57 +1,32 @@
-# Quiz en vivo CONAMAT · Matemáticas
+# Concurso en vivo CONAMAT (modo sincronizado)
 
-Juego tipo Kahoot listo para subir a **GitHub Pages**.
+Tipo **Kahoot**: el profesor lanza cada pregunta y **todos los alumnos contestan la misma** a la vez.
 
-## Características
-- **50 preguntas** (trigonometría, cuerpos, sucesiones, espacial, razonamiento)
-- Registro de **todos los alumnos** (nombre + grupo + código de sala)
-- Cada pregunta **contra reloj** (30 s) con puntuación por velocidad
-- **Panel del profesor** en vivo:
-  - Ranking (puntos, aciertos, errores, avance)
-  - Por cada pregunta: número de correctas e incorrectas
-- Actualización automática cada 4 segundos
+## Flujo en clase
+1. Profesor crea sala → comparte código de 6 letras.
+2. Alumnos entran con nombre, grupo y código → pantalla de espera.
+3. Profesor pulsa **«Lanzar pregunta N»**.
+4. En todos los dispositivos aparece la **misma pregunta** con reloj (25 s).
+5. Profesor ve en vivo cuántos acertaron / fallaron.
+6. **Cerrar / revelar** → muestra respuesta correcta en el panel.
+7. **Lanzar pregunta siguiente** · al final **Terminar concurso**.
 
 ## Archivos
-| Archivo | Uso |
-|---------|-----|
-| `index.html` | Inicio (alumno / profesor) |
-| `alumno.html` | Registro y quiz del estudiante |
-| `profesor.html` | Crear sala + panel en vivo |
-| `questions.js` | Banco de 50 preguntas |
-| `config.js` | Supabase + PIN + tiempos |
-| `SETUP.sql` | Tablas en Supabase |
-| `styles.css` | Estilos |
+- `index.html` · `alumno.html` · `profesor.html`
+- `questions.js` (50 preguntas) · `config.js` · `styles.css`
+- `SETUP.sql` ← **ejecutar de nuevo** (añade columnas `phase`, `current_q`, `question_ends_at`)
 
-## Configuración (una vez)
+## Setup
+1. Supabase → SQL Editor → pega y ejecuta `SETUP.sql`.
+2. PIN profesor en `config.js` (`TEACHER_PIN`).
+3. Sube la carpeta a GitHub Pages.
 
-### 1. Supabase
-1. Entra a tu proyecto Supabase.
-2. Abre **SQL Editor** y ejecuta todo el contenido de `SETUP.sql`.
-3. En `config.js` ya están la URL y la clave anónima del proyecto usado en clase.
-   Si usas otro proyecto, cámbialos.
+## Controles del profesor
+| Botón | Acción |
+|-------|--------|
+| Lanzar pregunta N | Inicia la misma pregunta para todos |
+| Cerrar / revelar | Termina el tiempo y muestra resultados |
+| Volver a espera | Pantalla de lobby entre preguntas |
+| Terminar concurso | Cierra la sala |
 
-### 2. PIN del profesor
-En `config.js`:
-```js
-TEACHER_PIN: 'conamat11'
-```
-Cámbialo antes de compartir con alumnos.
-
-### 3. GitHub Pages
-1. Crea un repositorio nuevo.
-2. Sube **todos** los archivos de esta carpeta a la raíz.
-3. Settings → Pages → Deploy from branch `main` / carpeta `/`.
-4. Abre la URL de Pages.
-
-## Uso en clase
-1. Profesor abre `profesor.html` → PIN → **Crear sala**.
-2. Comparte el código de 6 caracteres.
-3. Alumnos abren `alumno.html` → código + nombre + grupo → jugar.
-4. El panel se actualiza solo: ranking y estadísticas por pregunta.
-
-## Puntuación
-- Acierto: entre **100 y 1000 puntos** según el tiempo restante.
-- Error o tiempo agotado: **0 puntos** y cuenta como incorrecta.
-
-## Autor
 Prof. Fabián Soberanes Martín · CONAMAT

@@ -3,89 +3,103 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Panel del profesor · Quiz en vivo</title>
+  <title>Concurso · Panel del profesor</title>
   <link rel="stylesheet" href="styles.css"/>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="questions.js"></script>
+  <style>
+    .ctrl-row { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: center; margin-top: 0.7rem; }
+    .phase {
+      text-align: center; font-weight: 800; padding: 0.5rem; border-radius: 12px; margin: 0.5rem 0;
+      background: rgba(139,92,246,0.2); border: 1px solid rgba(167,139,250,0.35); color: #e9d5ff;
+    }
+    .phase.live { background: rgba(16,185,129,0.2); border-color: #34d399; color: #6ee7b7; }
+    .phase.reveal { background: rgba(251,191,36,0.15); border-color: #fbbf24; color: #fde68a; }
+    .q-preview {
+      background: rgba(15,23,42,0.55); border-radius: 12px; padding: 0.75rem;
+      margin: 0.5rem 0; border: 1px solid rgba(148,163,184,0.2); font-weight: 700;
+    }
+  </style>
 </head>
 <body>
 <div class="wrap wide">
   <div class="top">
     <a href="index.html">← Inicio</a>
-    <span class="pill">Panel en vivo</span>
+    <span class="pill">Concurso sincronizado</span>
   </div>
 
-  <!-- GATE -->
   <div id="gate">
     <h1>Panel del profesor</h1>
-    <p class="sub">Crea una sala y comparte el código con tu grupo</p>
+    <p class="sub">Tú lanzas cada pregunta · todos los alumnos contestan la misma a la vez</p>
     <div class="card" style="max-width:420px;margin:0 auto">
       <label>PIN del profesor</label>
       <input id="pin" type="password" placeholder="PIN" maxlength="20"/>
-      <label>Título de la sesión (opcional)</label>
-      <input id="title" placeholder="Ej. Repaso Sesión 11" maxlength="40"/>
-      <button class="btn" id="createBtn">Crear sala nueva</button>
+      <label>Título (opcional)</label>
+      <input id="title" placeholder="Concurso Sesión 11" maxlength="40"/>
+      <button class="btn" id="createBtn">Crear concurso</button>
       <hr style="border:none;border-top:1px solid #334155;margin:1rem 0"/>
-      <label>O abrir sala existente</label>
-      <input id="existCode" placeholder="Código" maxlength="8" style="text-transform:uppercase;letter-spacing:0.12em;text-align:center"/>
+      <label>Abrir sala existente</label>
+      <input id="existCode" placeholder="Código" maxlength="8" style="text-transform:uppercase;text-align:center;letter-spacing:0.12em"/>
       <button class="btn sec" id="openBtn">Abrir panel</button>
       <p id="gateErr" style="color:#fda4af;font-weight:700;font-size:0.85rem;min-height:1.2rem"></p>
     </div>
   </div>
 
-  <!-- DASHBOARD -->
   <div id="dash" class="hidden">
     <div class="card" style="text-align:center">
       <div style="color:#94a3b8;font-size:0.85rem">Código para alumnos</div>
       <div class="code-big" id="codeShow">------</div>
-      <p style="color:#94a3b8;font-size:0.85rem;margin:0">Los alumnos entran en <b>alumno.html</b> con este código</p>
-      <div style="margin-top:0.7rem;display:flex;gap:0.4rem;justify-content:center;flex-wrap:wrap">
+      <div class="phase" id="phaseLabel">LOBBY · esperando alumnos</div>
+      <div class="q-preview" id="qPreview">Pulsa «Lanzar pregunta 1» cuando el grupo esté listo</div>
+      <div class="ctrl-row">
+        <button class="btn sm cyan" id="nextBtn">▶ Lanzar pregunta 1</button>
+        <button class="btn sm" id="revealBtn" style="background:#a16207" disabled>⏱ Cerrar / revelar</button>
+        <button class="btn sm sec" id="lobbyBtn" disabled>↩ Volver a espera</button>
         <button class="btn sm cyan" id="copyBtn">Copiar código</button>
-        <button class="btn sm sec" id="refreshBtn">Actualizar ahora</button>
-        <button class="btn sm" id="closeBtn" style="background:#7f1d1d">Cerrar sala</button>
+        <button class="btn sm" id="finishBtn" style="background:#7f1d1d">Terminar concurso</button>
       </div>
-      <p id="liveNote" style="color:#6ee7b7;font-size:0.8rem;margin:0.5rem 0 0">Actualización automática cada 4 s</p>
+      <p id="liveNote" style="color:#6ee7b7;font-size:0.8rem;margin:0.55rem 0 0">Auto-actualización 2 s</p>
     </div>
 
     <div class="stat-row">
       <div class="stat"><div class="n" id="nPlayers">0</div><div class="l">Alumnos</div></div>
-      <div class="stat ok"><div class="n" id="nFinished">0</div><div class="l">Terminaron</div></div>
-      <div class="stat pts"><div class="n" id="nAnswers">0</div><div class="l">Respuestas</div></div>
+      <div class="stat ok"><div class="n" id="nAnsQ">0</div><div class="l">Resp. pregunta actual</div></div>
+      <div class="stat pts"><div class="n" id="nOkQ">0</div><div class="l">Aciertos actuales</div></div>
     </div>
 
     <div class="grid2">
       <div class="card">
-        <h2 style="margin:0 0 0.55rem;font-size:1.05rem;color:#c4b5fd">🏆 Ranking en vivo</h2>
+        <h2 style="margin:0 0 0.5rem;font-size:1.05rem;color:#c4b5fd">🏆 Ranking</h2>
         <div class="table-wrap">
-          <table class="live" id="rankTable">
+          <table class="live">
             <thead>
-              <tr><th>#</th><th>Alumno</th><th>Grupo</th><th>Aciertos</th><th>Errores</th><th>Puntos</th><th>Avance</th></tr>
+              <tr><th>#</th><th>Alumno</th><th>Grupo</th><th>✓</th><th>✗</th><th>Puntos</th></tr>
             </thead>
-            <tbody id="rankBody">
-              <tr><td colspan="7" style="color:#64748b">Esperando alumnos…</td></tr>
-            </tbody>
+            <tbody id="rankBody"><tr><td colspan="6" style="color:#64748b">Sin alumnos aún</td></tr></tbody>
           </table>
         </div>
       </div>
-
       <div class="card">
-        <h2 style="margin:0 0 0.55rem;font-size:1.05rem;color:#c4b5fd">📊 Por pregunta (correctas / incorrectas)</h2>
-        <div id="qStats" style="max-height:520px;overflow-y:auto">
-          <p style="color:#64748b;font-size:0.85rem">Aún no hay respuestas</p>
+        <h2 style="margin:0 0 0.5rem;font-size:1.05rem;color:#c4b5fd">📊 Pregunta actual</h2>
+        <div id="curStats">
+          <p style="color:#64748b;font-size:0.85rem">Lanza una pregunta para ver resultados</p>
         </div>
+        <h2 style="margin:1rem 0 0.5rem;font-size:1.05rem;color:#c4b5fd">Histórico por pregunta</h2>
+        <div id="qStats" style="max-height:360px;overflow-y:auto"></div>
       </div>
     </div>
   </div>
-  <p class="author">Prof. Fabián Soberanes Martín · CONAMAT · PIN por defecto: conamat11 (cámbialo en config.js)</p>
+  <p class="author">Prof. Fabián Soberanes Martín · PIN: conamat11 (config.js)</p>
 </div>
 
 <script>
 const CFG = window.QUIZ_CONFIG;
-const ALL = window.QUIZ_QUESTIONS;
-let sb = null;
-let roomCode = '';
-let pollId = null;
+const ALL = window.QUIZ_QUESTIONS.slice(0, CFG.TOTAL_QUESTIONS);
+const SECS = CFG.SECONDS_PER_QUESTION;
+
+let sb = null, roomCode = '', pollId = null;
+let state = { phase: 'lobby', current_q: -1 };
 
 function initSB() {
   try {
@@ -93,17 +107,14 @@ function initSB() {
     return window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
   } catch (e) { return null; }
 }
-
 function randCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let s = '';
-  for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)];
   return s;
 }
-
 function checkPin() {
-  const pin = document.getElementById('pin').value.trim();
-  if (pin !== CFG.TEACHER_PIN) {
+  if (document.getElementById('pin').value.trim() !== CFG.TEACHER_PIN) {
     document.getElementById('gateErr').textContent = 'PIN incorrecto';
     return false;
   }
@@ -115,42 +126,36 @@ document.getElementById('createBtn').onclick = async function () {
   const err = document.getElementById('gateErr');
   err.textContent = '';
   sb = initSB();
-  if (!sb) { err.textContent = 'No hay conexión con Supabase'; return; }
+  if (!sb) { err.textContent = 'Sin Supabase'; return; }
   this.disabled = true;
   try {
     let code = randCode();
-    // ensure unique-ish
     for (let t = 0; t < 5; t++) {
       const { data } = await sb.from('quiz_rooms').select('code').eq('code', code).maybeSingle();
       if (!data) break;
       code = randCode();
     }
-    const title = document.getElementById('title').value.trim() || 'Quiz CONAMAT';
-    const { error } = await sb.from('quiz_rooms').insert([{ code, title, active: true }]);
+    const title = document.getElementById('title').value.trim() || 'Concurso CONAMAT';
+    const { error } = await sb.from('quiz_rooms').insert([{
+      code, title, active: true, phase: 'lobby', current_q: -1, question_ends_at: null
+    }]);
     if (error) throw error;
     openDash(code);
   } catch (e) {
-    console.error(e);
-    err.textContent = 'Error al crear sala: ' + (e.message || '') + ' · ¿Ejecutaste SETUP.sql?';
+    err.textContent = (e.message || 'Error') + ' · Ejecuta SETUP.sql actualizado';
     this.disabled = false;
   }
 };
 
 document.getElementById('openBtn').onclick = async function () {
   if (!checkPin()) return;
-  const err = document.getElementById('gateErr');
   const code = document.getElementById('existCode').value.trim().toUpperCase();
-  if (code.length < 4) { err.textContent = 'Código inválido'; return; }
+  if (code.length < 4) { document.getElementById('gateErr').textContent = 'Código inválido'; return; }
   sb = initSB();
-  if (!sb) { err.textContent = 'Sin conexión'; return; }
-  try {
-    const { data, error } = await sb.from('quiz_rooms').select('code').eq('code', code).maybeSingle();
-    if (error) throw error;
-    if (!data) { err.textContent = 'Sala no existe'; return; }
-    openDash(code);
-  } catch (e) {
-    err.textContent = e.message || 'Error';
-  }
+  if (!sb) return;
+  const { data, error } = await sb.from('quiz_rooms').select('code').eq('code', code).maybeSingle();
+  if (error || !data) { document.getElementById('gateErr').textContent = 'Sala no existe'; return; }
+  openDash(code);
 };
 
 function openDash(code) {
@@ -159,110 +164,206 @@ function openDash(code) {
   document.getElementById('dash').classList.remove('hidden');
   document.getElementById('codeShow').textContent = code;
   refresh();
-  pollId = setInterval(refresh, 4000);
+  pollId = setInterval(refresh, 2000);
 }
 
 document.getElementById('copyBtn').onclick = function () {
   navigator.clipboard.writeText(roomCode).then(() => {
     this.textContent = '¡Copiado!';
-    setTimeout(() => this.textContent = 'Copiar código', 1500);
+    setTimeout(() => this.textContent = 'Copiar código', 1200);
   });
 };
-document.getElementById('refreshBtn').onclick = () => refresh();
 
-document.getElementById('closeBtn').onclick = async function () {
-  if (!confirm('¿Cerrar la sala? Los alumnos ya no podrán unirse.')) return;
+// Launch next question
+document.getElementById('nextBtn').onclick = async function () {
+  const next = state.current_q + 1;
+  if (next >= ALL.length) {
+    alert('No hay más preguntas');
+    return;
+  }
+  this.disabled = true;
+  const ends = new Date(Date.now() + SECS * 1000).toISOString();
   try {
-    await sb.from('quiz_rooms').update({ active: false }).eq('code', roomCode);
-    alert('Sala cerrada');
-  } catch (e) { alert('No se pudo cerrar'); }
+    const { error } = await sb.from('quiz_rooms').update({
+      phase: 'question',
+      current_q: next,
+      question_ends_at: ends
+    }).eq('code', roomCode);
+    if (error) throw error;
+    state.phase = 'question';
+    state.current_q = next;
+    updateControls();
+  } catch (e) {
+    alert('Error: ' + (e.message || ''));
+  }
+  this.disabled = false;
 };
+
+document.getElementById('revealBtn').onclick = async function () {
+  try {
+    await sb.from('quiz_rooms').update({ phase: 'reveal' }).eq('code', roomCode);
+    state.phase = 'reveal';
+    updateControls();
+    refresh();
+  } catch (e) { alert(e.message); }
+};
+
+document.getElementById('lobbyBtn').onclick = async function () {
+  try {
+    await sb.from('quiz_rooms').update({
+      phase: 'lobby',
+      question_ends_at: null
+    }).eq('code', roomCode);
+    state.phase = 'lobby';
+    updateControls();
+  } catch (e) { alert(e.message); }
+};
+
+document.getElementById('finishBtn').onclick = async function () {
+  if (!confirm('¿Terminar el concurso para todos?')) return;
+  try {
+    await sb.from('quiz_rooms').update({ phase: 'finished', active: false }).eq('code', roomCode);
+    state.phase = 'finished';
+    updateControls();
+    refresh();
+  } catch (e) { alert(e.message); }
+};
+
+function updateControls() {
+  const next = state.current_q + 1;
+  const nextBtn = document.getElementById('nextBtn');
+  const revealBtn = document.getElementById('revealBtn');
+  const lobbyBtn = document.getElementById('lobbyBtn');
+  const phase = document.getElementById('phaseLabel');
+  const prev = document.getElementById('qPreview');
+
+  if (state.phase === 'lobby') {
+    phase.className = 'phase';
+    phase.textContent = 'ESPERA · listos para la siguiente';
+    nextBtn.disabled = next >= ALL.length;
+    nextBtn.textContent = next >= ALL.length ? 'Sin más preguntas' : ('▶ Lanzar pregunta ' + (next + 1));
+    revealBtn.disabled = true;
+    lobbyBtn.disabled = true;
+    prev.textContent = next >= ALL.length
+      ? 'Concurso completo'
+      : ('Siguiente: ' + ALL[next].q);
+  } else if (state.phase === 'question') {
+    phase.className = 'phase live';
+    phase.textContent = 'EN VIVO · Pregunta ' + (state.current_q + 1) + ' · ' + SECS + 's';
+    nextBtn.disabled = true;
+    revealBtn.disabled = false;
+    lobbyBtn.disabled = true;
+    prev.textContent = ALL[state.current_q]
+      ? ((state.current_q + 1) + '. ' + ALL[state.current_q].q)
+      : '';
+  } else if (state.phase === 'reveal') {
+    phase.className = 'phase reveal';
+    phase.textContent = 'RESULTADOS · Pregunta ' + (state.current_q + 1);
+    nextBtn.disabled = next >= ALL.length;
+    nextBtn.textContent = next >= ALL.length ? 'Sin más preguntas' : ('▶ Lanzar pregunta ' + (next + 1));
+    revealBtn.disabled = true;
+    lobbyBtn.disabled = false;
+    const q = ALL[state.current_q];
+    prev.innerHTML = q
+      ? ((state.current_q + 1) + '. ' + q.q + '<br><span style="color:#6ee7b7">Respuesta: ' + q.opts[q.ok] + '</span>')
+      : '';
+  } else if (state.phase === 'finished') {
+    phase.className = 'phase';
+    phase.textContent = 'CONCURSO TERMINADO';
+    nextBtn.disabled = true;
+    revealBtn.disabled = true;
+    lobbyBtn.disabled = true;
+  }
+}
 
 async function refresh() {
   if (!sb || !roomCode) return;
   try {
-    const { data: players } = await sb.from('quiz_players')
-      .select('*')
-      .eq('room_code', roomCode)
-      .order('score', { ascending: false });
+    const { data: room } = await sb.from('quiz_rooms').select('*').eq('code', roomCode).maybeSingle();
+    if (room) {
+      state.phase = room.phase || 'lobby';
+      state.current_q = room.current_q ?? -1;
+      updateControls();
+    }
 
+    const { data: players } = await sb.from('quiz_players')
+      .select('*').eq('room_code', roomCode).order('score', { ascending: false });
     const { data: answers } = await sb.from('quiz_answers')
-      .select('question_index,is_correct,player_id')
-      .eq('room_code', roomCode);
+      .select('question_index,is_correct,player_id').eq('room_code', roomCode);
 
     const list = players || [];
     const ans = answers || [];
-
     document.getElementById('nPlayers').textContent = list.length;
-    document.getElementById('nFinished').textContent = list.filter(p => p.finished).length;
-    document.getElementById('nAnswers').textContent = ans.length;
 
     // ranking
     const body = document.getElementById('rankBody');
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="7" style="color:#64748b">Esperando alumnos…</td></tr>';
+      body.innerHTML = '<tr><td colspan="6" style="color:#64748b">Sin alumnos aún</td></tr>';
     } else {
-      body.innerHTML = list.map((p, i) => {
-        const adv = Math.min(100, Math.round(((p.answered || 0) / CFG.TOTAL_QUESTIONS) * 100));
-        return '<tr>' +
-          '<td><b>' + (i + 1) + '</b></td>' +
-          '<td>' + escapeHtml(p.name) + (p.finished ? ' ✅' : '') + '</td>' +
-          '<td>' + escapeHtml(p.group_name || '—') + '</td>' +
-          '<td style="color:#6ee7b7;font-weight:800">' + (p.correct || 0) + '</td>' +
-          '<td style="color:#fda4af;font-weight:800">' + (p.incorrect || 0) + '</td>' +
-          '<td style="color:#fbbf24;font-weight:900">' + (p.score || 0) + '</td>' +
-          '<td><div class="bar-mini"><i style="width:' + adv + '%"></i></div></td>' +
-          '</tr>';
-      }).join('');
+      body.innerHTML = list.map((p, i) =>
+        '<tr><td><b>' + (i + 1) + '</b></td><td>' + esc(p.name) + '</td><td>' +
+        esc(p.group_name || '—') + '</td><td style="color:#6ee7b7;font-weight:800">' +
+        (p.correct || 0) + '</td><td style="color:#fda4af;font-weight:800">' +
+        (p.incorrect || 0) + '</td><td style="color:#fbbf24;font-weight:900">' +
+        (p.score || 0) + '</td></tr>'
+      ).join('');
     }
 
-    // per question stats
+    // current question answers
+    const cq = state.current_q;
+    let okC = 0, badC = 0;
+    if (cq >= 0) {
+      ans.filter(a => a.question_index === cq).forEach(a => {
+        if (a.is_correct) okC++; else badC++;
+      });
+    }
+    document.getElementById('nAnsQ').textContent = okC + badC;
+    document.getElementById('nOkQ').textContent = okC;
+
+    const cur = document.getElementById('curStats');
+    if (cq < 0) {
+      cur.innerHTML = '<p style="color:#64748b;font-size:0.85rem">Lanza una pregunta para ver resultados</p>';
+    } else {
+      const total = okC + badC;
+      const okp = total ? Math.round(okC / total * 100) : 0;
+      cur.innerHTML =
+        '<div class="q-card"><div class="qh">Pregunta ' + (cq + 1) + ' · ' +
+        esc((ALL[cq] && ALL[cq].tema) || '') + '</div>' +
+        '<div class="bars"><div class="okc">✓ ' + okC + '</div>' +
+        '<div class="prog-dual" style="flex:1"><div class="okp" style="width:' + okp +
+        '%"></div><div class="badp" style="width:' + (100 - okp) + '%"></div></div>' +
+        '<div class="badc">✗ ' + badC + '</div></div>' +
+        '<p style="font-size:0.8rem;color:#94a3b8;margin:0.4rem 0 0">Respondieron: <b>' +
+        total + '</b> / ' + list.length + ' alumnos</p></div>';
+    }
+
+    // history
     const byQ = {};
-    for (let i = 0; i < ALL.length; i++) byQ[i] = { ok: 0, bad: 0 };
     ans.forEach(a => {
       if (!byQ[a.question_index]) byQ[a.question_index] = { ok: 0, bad: 0 };
-      if (a.is_correct) byQ[a.question_index].ok++;
-      else byQ[a.question_index].bad++;
+      if (a.is_correct) byQ[a.question_index].ok++; else byQ[a.question_index].bad++;
     });
-
-    const qBox = document.getElementById('qStats');
-    // show questions that have at least 1 answer, then rest collapsed-ish — show all with data first
-    const indices = Object.keys(byQ).map(Number).sort((a, b) => a - b);
-    let html = '';
-    indices.forEach(i => {
+    let hist = '';
+    Object.keys(byQ).map(Number).sort((a, b) => a - b).forEach(i => {
       const st = byQ[i];
-      const total = st.ok + st.bad;
-      if (total === 0) return;
-      const q = ALL[i] || { q: 'Pregunta ' + (i + 1), tema: '' };
-      const okp = Math.round((st.ok / total) * 100);
-      const badp = 100 - okp;
-      html += '<div class="q-card">' +
-        '<div class="qh"><span class="pill">P' + (i + 1) + '</span> ' +
-        '<span style="color:#94a3b8;font-size:0.75rem">' + escapeHtml(q.tema || '') + '</span><br>' +
-        escapeHtml(q.q) + '</div>' +
-        '<div class="bars">' +
-        '<div class="okc">✓ ' + st.ok + '</div>' +
-        '<div class="prog-dual" style="flex:1"><div class="okp" style="width:' + okp + '%"></div>' +
-        '<div class="badp" style="width:' + badp + '%"></div></div>' +
-        '<div class="badc">✗ ' + st.bad + '</div>' +
-        '</div></div>';
+      const t = st.ok + st.bad;
+      const op = t ? Math.round(st.ok / t * 100) : 0;
+      hist += '<div class="q-card"><div class="qh"><span class="pill">P' + (i + 1) +
+        '</span> ' + esc((ALL[i] && ALL[i].q) || '') + '</div>' +
+        '<div class="bars"><div class="okc">✓ ' + st.ok + '</div>' +
+        '<div class="prog-dual" style="flex:1"><div class="okp" style="width:' + op +
+        '%"></div><div class="badp" style="width:' + (100 - op) + '%"></div></div>' +
+        '<div class="badc">✗ ' + st.bad + '</div></div></div>';
     });
-    if (!html) html = '<p style="color:#64748b;font-size:0.85rem">Aún no hay respuestas</p>';
-    // summary unanswered count
-    const answeredQ = indices.filter(i => byQ[i].ok + byQ[i].bad > 0).length;
-    html = '<p style="font-size:0.8rem;color:#94a3b8;margin:0 0 0.5rem">Preguntas con datos: <b style="color:#e9d5ff">' +
-      answeredQ + '</b> / ' + ALL.length + '</p>' + html;
-    qBox.innerHTML = html;
-
-    document.getElementById('liveNote').textContent =
-      'Actualizado ' + new Date().toLocaleTimeString() + ' · auto cada 4 s';
+    document.getElementById('qStats').innerHTML = hist || '<p style="color:#64748b;font-size:0.85rem">Sin datos aún</p>';
+    document.getElementById('liveNote').textContent = 'Actualizado ' + new Date().toLocaleTimeString();
   } catch (e) {
     console.error(e);
-    document.getElementById('liveNote').textContent = 'Error al actualizar: ' + (e.message || '');
+    document.getElementById('liveNote').textContent = 'Error: ' + (e.message || '');
   }
 }
 
-function escapeHtml(s) {
+function esc(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[c]);
